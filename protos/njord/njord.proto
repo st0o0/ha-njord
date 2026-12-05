@@ -220,6 +220,14 @@ enum PollPhase {
   POLL_PHASE_SUSPENDED = 3;
 }
 
+message DomainPollStatus {
+  string domain = 1;
+  PollPhase phase = 2;
+  optional int64 cycle_seconds = 3;
+  int32 miss_count = 4;
+  google.protobuf.Timestamp next_poll = 5;
+}
+
 message ModelStatus {
   string location = 1;
   google.protobuf.Timestamp next_poll = 4;
@@ -227,25 +235,7 @@ message ModelStatus {
   int32 miss_count = 6;
   optional int64 cycle_seconds = 7;
   PollPhase phase = 8;
-}
-
-// ═══════════════════════════════════════
-// Targets
-// ═══════════════════════════════════════
-
-message GetTargetsRequest {}
-
-message GetTargetsResponse {
-  repeated TriggerTarget targets = 1;
-}
-
-message TriggerTarget {
-  string location = 1;
-  google.protobuf.Timestamp next_poll = 4;
-  optional google.protobuf.Timestamp last_change = 5;
-  int32 miss_count = 6;
-  optional int64 cycle_seconds = 7;
-  PollPhase phase = 8;
+  repeated DomainPollStatus domain_states = 9;
 }
 
 // ═══════════════════════════════════════
