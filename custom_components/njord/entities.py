@@ -16,6 +16,26 @@ from .stream_coordinator import NjordStreamCoordinator
 
 _SEVERITY_NAMES = {0: "none", 1: "yellow", 2: "orange", 3: "red"}
 _CONFIDENCE_NAMES = {0: "unspecified", 1: "low", 2: "medium", 3: "high"}
+_STABILITY_NAMES = {0: "unknown", 1: "stable", 2: "drifting", 3: "volatile"}
+
+
+def _stability_attributes(extra: dict) -> dict[str, Any]:
+    """Convert ForecastStability extra map to human-readable attributes."""
+    attrs: dict[str, Any] = {}
+    overall_val = extra.get("overall")
+    if overall_val is not None:
+        attrs["overall"] = _STABILITY_NAMES.get(int(overall_val), "unknown")
+    tracked = extra.get("tracked_count")
+    if tracked is not None:
+        attrs["tracked_count"] = int(tracked)
+    variables: dict[str, str] = {}
+    for key, val in extra.items():
+        if key.startswith("var_"):
+            name = key[4:]
+            variables[name] = _STABILITY_NAMES.get(int(val), "unknown")
+    if variables:
+        attrs["variables"] = variables
+    return attrs
 
 
 class NjordEntitySensor(CoordinatorEntity[NjordStreamCoordinator], SensorEntity):
@@ -85,7 +105,11 @@ class NjordEntitySensor(CoordinatorEntity[NjordStreamCoordinator], SensorEntity)
             return "on" if (hasattr(value, "active") and value.active) else "off"
         if kind == "trend":
             extra = getattr(value, "extra", {})
-            return next(iter(extra.values()), None) if extra else None
+            if not extra:
+                return None
+            if "overall" in extra:
+                return _STABILITY_NAMES.get(int(extra["overall"]), "unknown")
+            return next(iter(extra.values()), None)
         if kind == "forecast":
             extra = getattr(value, "extra", {})
             return next(iter(extra.values()), None) if extra else None
@@ -93,14 +117,25 @@ class NjordEntitySensor(CoordinatorEntity[NjordStreamCoordinator], SensorEntity)
 
     def _extract_attributes(self, value: Any) -> dict[str, Any] | None:
         kind = self._manifest.output_kind
-        if kind == "score" and hasattr(value, "best_start"):
+        if kind == "score":
             attrs: dict[str, Any] = {}
-            if value.best_start and (value.best_start.seconds or value.best_start.nanos):
+            if hasattr(value, "best_start") and value.best_start and (value.best_start.seconds or value.best_start.nanos):
                 attrs["best_start"] = value.best_start.ToDatetime().replace(tzinfo=UTC).isoformat()
-            if value.best_hours:
+            if hasattr(value, "best_hours") and value.best_hours:
                 attrs["best_hours"] = value.best_hours
+            if hasattr(value, "confidence"):
+                attrs["confidence"] = round(value.confidence, 2)
+            if hasattr(value, "confidence_level"):
+                attrs["confidence_level"] = _CONFIDENCE_NAMES.get(value.confidence_level, "unspecified")
             return attrs or None
-        if kind in ("condition", "trend", "forecast"):
+        if kind == "trend":
+            extra = getattr(value, "extra", {})
+            if not extra:
+                return None
+            if "overall" in extra:
+                return _stability_attributes(extra)
+            return dict(extra)
+        if kind in ("condition", "forecast"):
             extra = getattr(value, "extra", {})
             return dict(extra) if extra else None
         return None

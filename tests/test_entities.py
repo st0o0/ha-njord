@@ -90,6 +90,52 @@ class TestNjordEntitySensor:
         sensor = NjordEntitySensor(_coordinator(), _entry(), _manifest("x", "observation", unit=""), None)
         assert not hasattr(sensor, "_attr_native_unit_of_measurement")
 
+    def test_score_attributes_include_confidence(self):
+        value = MagicMock()
+        value.score = 78
+        value.best_start = MagicMock(seconds=1733648400, nanos=0)
+        value.best_start.ToDatetime.return_value = __import__("datetime").datetime(2026, 12, 8, 10, 0, 0)
+        value.best_hours = 4
+        value.confidence = 72.0
+        value.confidence_level = 2  # medium
+        state = EntityState(entity_id="vienna_outdoor_day", value=value, available=True)
+        sensor = NjordEntitySensor(
+            _coordinator({"vienna_outdoor_day": state}), _entry(), _manifest("vienna_outdoor_day", "score"), None
+        )
+        attrs = sensor.extra_state_attributes
+        assert attrs is not None
+        assert attrs["best_hours"] == 4
+        assert attrs["confidence"] == 72.0
+        assert attrs["confidence_level"] == "medium"
+
+    def test_trend_stability_primary_value(self):
+        value = MagicMock()
+        value.extra = {"overall": 1.0, "tracked_count": 14.0, "var_temperature": 1.0, "var_windspeed": 2.0}
+        state = EntityState(entity_id="vienna_forecast_stability", value=value, available=True)
+        sensor = NjordEntitySensor(
+            _coordinator({"vienna_forecast_stability": state}),
+            _entry(),
+            _manifest("vienna_forecast_stability", "trend"),
+            None,
+        )
+        assert sensor.native_value == "stable"
+
+    def test_trend_stability_attributes(self):
+        value = MagicMock()
+        value.extra = {"overall": 2.0, "tracked_count": 14.0, "var_temperature": 1.0, "var_windspeed": 2.0}
+        state = EntityState(entity_id="vienna_forecast_stability", value=value, available=True)
+        sensor = NjordEntitySensor(
+            _coordinator({"vienna_forecast_stability": state}),
+            _entry(),
+            _manifest("vienna_forecast_stability", "trend"),
+            None,
+        )
+        attrs = sensor.extra_state_attributes
+        assert attrs is not None
+        assert attrs["overall"] == "drifting"
+        assert attrs["tracked_count"] == 14
+        assert attrs["variables"] == {"temperature": "stable", "windspeed": "drifting"}
+
 
 class TestNjordAlertBinarySensor:
     def test_unique_id(self):
