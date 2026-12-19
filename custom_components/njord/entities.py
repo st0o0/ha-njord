@@ -119,7 +119,11 @@ class NjordEntitySensor(CoordinatorEntity[NjordStreamCoordinator], SensorEntity)
         kind = self._manifest.output_kind
         if kind == "score":
             attrs: dict[str, Any] = {}
-            if hasattr(value, "best_start") and value.best_start and (value.best_start.seconds or value.best_start.nanos):
+            if (
+                hasattr(value, "best_start")
+                and value.best_start
+                and (value.best_start.seconds or value.best_start.nanos)
+            ):
                 attrs["best_start"] = value.best_start.ToDatetime().replace(tzinfo=UTC).isoformat()
             if hasattr(value, "best_hours") and value.best_hours:
                 attrs["best_hours"] = value.best_hours
