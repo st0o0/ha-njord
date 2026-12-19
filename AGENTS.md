@@ -19,7 +19,7 @@ njord (gRPC server)  ──►  ha-njord (HA integration)
                               event, button entities
 ```
 
-Entity-first architecture: `GetManifest` returns entity definitions per location x feature, `Subscribe` streams `EntityStateUpdate`s per entity_id. Entities are created from the manifest via `entity_factory.py`; state updates are dispatched by entity_id. Generic per-OutputKind entity classes (`NjordAlertBinarySensor`, `NjordScoreSensor`, etc.) replace per-feature entities. Adding a new feature in njord requires no ha-njord changes.
+Entity-first architecture: `GetManifest` returns entity definitions per location x feature, `Subscribe` streams `EntityEvent`s (snapshot, `EntityStateUpdate` per entity_id, unavailable, available). Entities are created from the manifest via `entity_factory.py`; state updates are dispatched by entity_id. Generic per-OutputKind entity classes (`NjordAlertBinarySensor`, `NjordEntitySensor`, etc.) replace per-feature entities. Adding a new feature in njord requires no ha-njord changes.
 
 ## Tech Stack
 
@@ -49,16 +49,9 @@ docker run --rm -v "$PWD:/work" -w /work -e UV_PROJECT_ENVIRONMENT=/opt/venv pyt
 docker run --rm -v "$PWD:/work" -w /work -e UV_PROJECT_ENVIRONMENT=/opt/venv python:3.12-slim \
   sh -c "pip install --quiet uv && uv sync --locked --all-extras && \
   uv run ruff format --check . && uv run ruff check ."
-
-# Generate proto stubs (Docker)
-docker run --rm -v "$PWD:/work" -w /work python:3.12-slim \
-  sh -c "pip install --quiet 'grpcio-tools>=1.70,<1.79' 'protobuf>=5.0,<6.0' && \
-  python -m grpc_tools.protoc \
-    -Iprotos \
-    --python_out=custom_components/njord/proto \
-    --grpc_python_out=custom_components/njord/proto \
-    protos/njord/njord.proto"
 ```
+
+Generating the proto stubs (Docker command): see `.claude/rules/proto.md`.
 
 ## Project Structure
 
@@ -81,21 +74,26 @@ custom_components/njord/
 ├── diagnostics.py       # HA diagnostics download
 ├── const.py             # DOMAIN, PollPhase, config constants
 ├── manifest.json        # HA integration metadata
+├── services.yaml        # trigger_poll service definition
 ├── strings.json         # English UI strings
-├── translations/de.json # German UI strings
+├── translations/        # en.json, de.json (UI strings)
 └── proto/               # Generated protobuf/gRPC stubs (njord: NjordService)
 
 protos/njord/            # Source .proto file (synced from njord repo)
 tests/                   # pytest tests
+e2e/                     # E2E test plan and docker-compose.e2e.yml
+scripts/                 # setup-hacs.sh
 brand/                   # HACS brand assets (icon.png, logo.svg)
 ```
 
-## Proto Management
+## Area guides
 
-Proto source files live in `protos/` and are synced from the
-[njord](https://github.com/st0o0/njord) repo. When njord's protos change, copy
-the files and regenerate stubs (see the proto command above). A GitHub Actions
-workflow (`sync-protos.yml`) automates this on njord releases.
+Area-specific rules live in `.claude/rules/`. Claude Code loads a file automatically when it
+reads or edits a matching path; every other agent reads the matching file before working in that area.
+
+| Working on | Read |
+|------------|------|
+| Proto files, generated stubs, the sync-protos workflow | `proto.md` |
 
 ## Conventions
 
