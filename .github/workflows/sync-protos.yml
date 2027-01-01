@@ -40,7 +40,7 @@ jobs:
             --grpc_python_out=custom_components/njord/proto \
             protos/njord/njord.proto
 
-      - uses: peter-evans/create-pull-request@e5b5aa8e18f676760a46ca8f5678522165749f77 # v8
+      - uses: peter-evans/create-pull-request@9f65713476493cc4f5e5936bffc153e912e103d6 # v8
         with:
           title: "chore: sync protos from njord v${{ github.event.client_payload.version }}"
           body: "Automated proto sync triggered by njord release v${{ github.event.client_payload.version }}."
